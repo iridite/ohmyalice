@@ -23,6 +23,7 @@ import json
 import re
 import sys
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -278,8 +279,118 @@ async def cmd_search(query: str, limit: int, venue: str) -> dict[str, Any]:
     }
 
 
+async def cmd_delta(
+    query: str,
+    limit: int,
+    venue: str,
+    state_file: str,
+    threshold_pp: float,
+    update_state: bool = True,
+    min_poly_vol: float = 25000.0,
+    min_kalshi_vol: float = 5000.0,
+) -> dict[str, Any]:
+    """Compare live odds against previous saved snapshot and surface material liquid probability jumps."""
+    live = await cmd_search(query, limit, venue)
+    now_iso = live["asOf"]
+    now_dt = datetime.fromisoformat(now_iso)
+    state_path = Path(state_file)
+
+    prev_state: dict[str, Any] = {}
+    if state_path.exists():
+        try:
+            prev_state = json.loads(state_path.read_text())
+        except Exception:
+            prev_state = {}
+
+    prev_ts = prev_state.get("asOf")
+    prev_map: dict[str, dict[str, Any]] = prev_state.get("markets") or {}
+    elapsed_min = None
+    if prev_ts:
+        try:
+            elapsed_min = round((now_dt - datetime.fromisoformat(prev_ts)).total_seconds() / 60.0, 1)
+        except Exception:
+            elapsed_min = None
+
+    current_map: dict[str, dict[str, Any]] = {}
+    comparisons: list[dict[str, Any]] = []
+    movers: list[dict[str, Any]] = []
+
+    for ev in (live.get("polymarket") or []) + (live.get("kalshi") or []):
+        ev_venue = ev.get("venue")
+        ev_id = ev.get("id")
+        ev_title = ev.get("title")
+        for idx, m in enumerate(ev.get("markets") or []):
+            prob = m.get("yesProbPct")
+            if prob is None:
+                continue
+            # Filter out illiquid far-dated ghost contracts that create noisy bid-ask jumps
+            if ev_venue == "polymarket":
+                vol_tot = _f(m.get("volumeTotalUsd")) or 0.0
+                vol_24h = _f(m.get("volume24hUsd")) or 0.0
+                is_liquid = (vol_tot >= min_poly_vol) or (vol_24h >= 1000.0)
+            else:
+                vol_tot = _f(m.get("volumeTotalContracts")) or 0.0
+                vol_24h = _f(m.get("volume24hContracts")) or 0.0
+                is_liquid = (vol_tot >= min_kalshi_vol) or (vol_24h >= 100.0)
+            if not is_liquid:
+                continue
+
+            q_label = m.get("question") or f"m{idx}"
+            m_key = f"{ev_venue}:{ev_id}:{m.get('ticker') or q_label}"
+            entry = {
+                "key": m_key,
+                "venue": ev_venue,
+                "eventTitle": ev_title,
+                "question": q_label,
+                "yesProbPct": prob,
+                "vol24h": vol_24h,
+                "volTotal": vol_tot,
+                "url": ev.get("url"),
+                "asOf": now_iso,
+            }
+            current_map[m_key] = entry
+
+            prev = prev_map.get(m_key)
+            if prev and prev.get("yesProbPct") is not None:
+                delta_pp = round(prob - float(prev["yesProbPct"]), 2)
+                comp = {
+                    **entry,
+                    "prevYesProbPct": float(prev["yesProbPct"]),
+                    "deltaPp": delta_pp,
+                    "elapsedMinutes": elapsed_min,
+                }
+                comparisons.append(comp)
+                if abs(delta_pp) >= threshold_pp:
+                    movers.append(comp)
+
+    movers.sort(key=lambda x: abs(x["deltaPp"]), reverse=True)
+    comparisons.sort(key=lambda x: abs(x["deltaPp"]), reverse=True)
+
+    is_baseline = not bool(prev_map)
+    if update_state:
+        state_path.parent.mkdir(parents=True, exist_ok=True)
+        # Merge so different queries share history without wiping unrelated keys
+        merged = {**prev_map, **current_map}
+        state_path.write_text(json.dumps({"asOf": now_iso, "markets": merged}, ensure_ascii=False, indent=2))
+
+    return {
+        "asOf": now_iso,
+        "prevAsOf": prev_ts,
+        "elapsedMinutes": elapsed_min,
+        "isBaseline": is_baseline,
+        "stateFile": str(state_path),
+        "thresholdPp": threshold_pp,
+        "trackedNow": len(current_map),
+        "comparedCount": len(comparisons),
+        "triggered": len(movers) > 0,
+        "movers": movers,
+        "topChanges": comparisons[:10],
+        "errors": live.get("errors"),
+    }
+
+
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Polymarket + Kalshi Implied Probabilities")
+    parser = argparse.ArgumentParser(description="Polymarket + Kalshi Implied Probabilities & Odds Delta")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
     p_tr = sub.add_parser("trending", help="Top active events by 24h volume")
@@ -295,11 +406,21 @@ def main() -> None:
     p_ma.add_argument("--limit", type=int, default=12)
     p_ma.add_argument("--venue", choices=["all", "polymarket", "kalshi"], default="all")
 
+    p_de = sub.add_parser("delta", help="Track probability jumps vs previous saved snapshot")
+    p_de.add_argument("--query", default="Fed|FOMC|recession|CPI|tariff|Bitcoin|rate cut|rate hike")
+    p_de.add_argument("--limit", type=int, default=15)
+    p_de.add_argument("--venue", choices=["all", "polymarket", "kalshi"], default="all")
+    p_de.add_argument("--state-file", default="research/monitors/prediction-odds-state.json")
+    p_de.add_argument("--threshold", type=float, default=3.0, help="Alert threshold in percentage points (default 3.0)")
+    p_de.add_argument("--no-save", action="store_true", help="Do not overwrite state file")
+
     args = parser.parse_args()
     if args.cmd == "trending":
         data = asyncio.run(cmd_trending(args.limit, args.venue))
     elif args.cmd == "search":
         data = asyncio.run(cmd_search(args.query, args.limit, args.venue))
+    elif args.cmd == "delta":
+        data = asyncio.run(cmd_delta(args.query, args.limit, args.venue, args.state_file, args.threshold, not args.no_save))
     else:
         data = asyncio.run(cmd_search("Fed|FOMC|recession|CPI|tariff|Bitcoin|rate cut|rate hike", args.limit, args.venue))
 

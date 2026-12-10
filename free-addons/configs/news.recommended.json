@@ -66,7 +66,7 @@
         "us"
       ],
       "description": "High-volume intraday US market updates (noisy but fast).",
-      "enabled": false
+      "enabled": true
     },
     {
       "name": "Yahoo Finance",
@@ -143,7 +143,7 @@
         "world"
       ],
       "description": "Financial Times headlines (some articles paywalled).",
-      "enabled": false
+      "enabled": true
     },
     {
       "name": "The Economist Finance",
@@ -154,7 +154,7 @@
         "markets"
       ],
       "description": "The Economist — finance and economics section.",
-      "enabled": false
+      "enabled": true
     },
     {
       "name": "CNBC Finance",
@@ -249,7 +249,7 @@
         "asia"
       ],
       "description": "South China Morning Post — Hong Kong and China economic policy.",
-      "enabled": false
+      "enabled": true
     },
     {
       "name": "CoinDesk",

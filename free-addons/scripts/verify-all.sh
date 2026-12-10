@@ -24,10 +24,11 @@ check_cmd() {
 echo "=== Verifying OhMyAlice free-addons ($DATAFEEDS_DIR) ==="
 
 check_cmd "us_options: chain NVDA"       uv run --script "$DATAFEEDS_DIR/us_options.py" chain --symbol NVDA --near-atm 2
-check_cmd "us_options: summary NVDA"     uv run --script "$DATAFEEDS_DIR/us_options.py" summary --symbol NVDA --expirations 2
+check_cmd "us_options: summary+GEX NVDA" uv run --script "$DATAFEEDS_DIR/us_options.py" summary --symbol NVDA --expirations 2
 check_cmd "cn_market: cls-news"          uv run --script "$DATAFEEDS_DIR/cn_market.py" cls-news --limit 2
 check_cmd "cn_market: macro pmi"         uv run --script "$DATAFEEDS_DIR/cn_market.py" macro --indicator pmi --limit 2
-check_cmd "crypto_positioning: BTC"      uv run --script "$DATAFEEDS_DIR/crypto_positioning.py" dashboard --symbol BTC
+check_cmd "crypto_pos: dashboard BTC"    uv run --script "$DATAFEEDS_DIR/crypto_positioning.py" dashboard --symbol BTC
+check_cmd "crypto_pos: deribit-gex BTC"  uv run --script "$DATAFEEDS_DIR/crypto_positioning.py" deribit-gex --symbol BTC --expirations 2
 check_cmd "prediction_markets: trending" uv run --script "$DATAFEEDS_DIR/prediction_markets.py" trending --limit 2
 check_cmd "sec_edgar: filings NVDA"      uv run --script "$DATAFEEDS_DIR/sec_edgar.py" filings --symbol NVDA --forms 10-K,10-Q,8-K --limit 2
 

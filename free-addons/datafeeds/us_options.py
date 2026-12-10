@@ -22,8 +22,10 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import subprocess
 import sys
 import time
+from collections import defaultdict
 from datetime import datetime, timezone
 from typing import Any
 
@@ -364,6 +366,39 @@ def handle_get_option_chain(
     }
 
 
+def _fetch_alpaca_quote_if_available(symbol: str) -> dict[str, Any] | None:
+    """Optionally read live/IEX underlying quote via OpenAlice UTA Alpaca account (strictly read-only)."""
+    try:
+        p = subprocess.run(["alice-uta", "account", "list"], capture_output=True, text=True, timeout=8)
+        if p.returncode != 0:
+            return None
+        s = p.stdout.find("[")
+        if s == -1:
+            return None
+        accs = json.loads(p.stdout[s:])
+        alpaca = next((a for a in accs if str(a.get("id", "")).startswith("alpaca-")), None)
+        if not alpaca:
+            return None
+        aid = f"{alpaca['id']}|{symbol.upper()}"
+        q = subprocess.run(["alice-uta", "contract", "quote", "--alice-id", aid], capture_output=True, text=True, timeout=10)
+        if q.returncode != 0:
+            return None
+        qs = q.stdout.find("{")
+        if qs == -1:
+            return None
+        qd = json.loads(q.stdout[qs:])
+        return {
+            "source": alpaca["id"],
+            "last": _clean_float(qd.get("last")),
+            "bid": _clean_float(qd.get("bid")),
+            "ask": _clean_float(qd.get("ask")),
+            "volume": _clean_int(qd.get("volume")),
+            "timestamp": qd.get("timestamp"),
+        }
+    except Exception:
+        return None
+
+
 def _compute_expiration_analytics(
     contracts: list[dict[str, Any]],
     underlying_price: float | None,
@@ -393,6 +428,50 @@ def _compute_expiration_analytics(
             if pain < best_pain:
                 best_pain = pain
                 max_pain_strike = s
+
+    # Dealer GEX ($ per 1% spot move): +Call / -Put convention
+    strike_net_gex: dict[float, float] = defaultdict(float)
+    strike_call_gex: dict[float, float] = defaultdict(float)
+    strike_put_gex: dict[float, float] = defaultdict(float)
+    if underlying_price and underlying_price > 0:
+        for c in contracts:
+            k = c.get("strike")
+            gm = c.get("gamma")
+            oi = c.get("openInterest") or 0
+            if k is None or gm is None or oi <= 0:
+                continue
+            gex = gm * oi * 100.0 * (underlying_price * underlying_price) * 0.01
+            if c["optionType"] == "call":
+                strike_net_gex[k] += gex
+                strike_call_gex[k] += gex
+            else:
+                strike_net_gex[k] -= gex
+                strike_put_gex[k] -= gex
+
+    net_gex_usd = round(sum(strike_net_gex.values()), 2) if strike_net_gex else None
+    call_wall = max(strike_call_gex.items(), key=lambda kv: kv[1]) if strike_call_gex else None
+    put_wall = min(strike_put_gex.items(), key=lambda kv: kv[1]) if strike_put_gex else None
+
+    # Zero-Gamma Flip strike nearest spot
+    zero_gamma_flip = None
+    if underlying_price and len(strike_net_gex) >= 2:
+        s_sorted = sorted(strike_net_gex.keys())
+        best_dist = float("inf")
+        for s1, s2 in zip(s_sorted, s_sorted[1:]):
+            g1, g2 = strike_net_gex[s1], strike_net_gex[s2]
+            if (g1 <= 0 <= g2) or (g2 <= 0 <= g1):
+                frac = abs(g1) / (abs(g1) + abs(g2)) if (abs(g1) + abs(g2)) > 0 else 0.5
+                cross = s1 + frac * (s2 - s1)
+                if abs(cross - underlying_price) < best_dist:
+                    best_dist = abs(cross - underlying_price)
+                    zero_gamma_flip = round(cross, 2)
+
+    # 25-Delta Risk Reversal (RR25 = IV_25D_Call - IV_25D_Put, in vol points %)
+    calls_d = [c for c in calls if c.get("delta") is not None and c.get("impliedVolatility") and c["impliedVolatility"] > 0.005]
+    puts_d = [p for p in puts if p.get("delta") is not None and p.get("impliedVolatility") and p["impliedVolatility"] > 0.005]
+    c25 = min(calls_d, key=lambda x: abs(x["delta"] - 0.25)) if calls_d else None
+    p25 = min(puts_d, key=lambda x: abs(x["delta"] + 0.25)) if puts_d else None
+    rr25_pct = round((c25["impliedVolatility"] - p25["impliedVolatility"]) * 100.0, 2) if (c25 and p25) else None
 
     # ATM IV & Straddle Expected Move
     atm_iv = None
@@ -426,20 +505,36 @@ def _compute_expiration_analytics(
         "putVolume": put_vol,
         "putCallVolumeRatio": round(put_vol / call_vol, 3) if call_vol > 0 else None,
         "maxPainStrike": max_pain_strike,
+        "netGex1pctUsd": net_gex_usd,
+        "gammaRegime": ("POSITIVE_GAMMA_PIN" if net_gex_usd >= 0 else "NEGATIVE_GAMMA_VOLATILE") if net_gex_usd is not None else None,
+        "callGammaWall": {"strike": call_wall[0], "gex1pctUsd": round(call_wall[1], 2)} if call_wall else None,
+        "putGammaWall": {"strike": put_wall[0], "gex1pctUsd": round(put_wall[1], 2)} if put_wall else None,
+        "zeroGammaFlipStrike": zero_gamma_flip,
         "atmIv": atm_iv,
         "atmIvPct": round(atm_iv * 100.0, 2) if atm_iv is not None else None,
+        "iv25dCallPct": round(c25["impliedVolatility"] * 100.0, 2) if c25 else None,
+        "iv25dPutPct": round(p25["impliedVolatility"] * 100.0, 2) if p25 else None,
+        "rr25SkewPct": rr25_pct,
         "expectedMoveUsd": expected_move_usd,
         "expectedMovePct": expected_move_pct,
     }
 
 
-def handle_option_summary(symbol: str, num_expirations: int = 4, risk_free_rate: float = 0.04) -> dict[str, Any]:
+def handle_option_summary(
+    symbol: str,
+    num_expirations: int = 4,
+    risk_free_rate: float = 0.04,
+    with_alpaca_quote: bool = False,
+) -> dict[str, Any]:
     sym = symbol.strip().upper()
     ticker = yf.Ticker(sym)
     expirations = list(ticker.options or [])
     if not expirations:
         raise ValueError(f"No option expirations found for {sym}")
     underlying_price, currency = _get_underlying_price(ticker)
+    alpaca_quote = _fetch_alpaca_quote_if_available(sym) if with_alpaca_quote else None
+    if alpaca_quote and alpaca_quote.get("last") and not underlying_price:
+        underlying_price = alpaca_quote["last"]
 
     term_structure = []
     for exp in expirations[: max(1, num_expirations)]:
@@ -449,10 +544,11 @@ def handle_option_summary(symbol: str, num_expirations: int = 4, risk_free_rate:
 
     return {
         "asOf": datetime.now(timezone.utc).isoformat(),
-        "source": "yfinance+bs",
+        "source": "yfinance+bs" + ("+alpaca" if alpaca_quote else ""),
         "riskFreeRate": risk_free_rate,
         "underlyingSymbol": sym,
         "underlyingPrice": underlying_price,
+        "alpacaQuote": alpaca_quote,
         "currency": currency or "USD",
         "totalExpirationsAvailable": len(expirations),
         "nearest": term_structure[0] if term_structure else None,
@@ -488,10 +584,11 @@ def run_cli(argv: list[str]) -> None:
     p_chain.add_argument("--near-atm", type=int, default=None, help="Keep N strikes nearest ATM per side")
     p_chain.add_argument("--rate", type=float, default=0.04, help="Risk-free rate for BS Greeks (default 0.04)")
 
-    p_sum = sub.add_parser("summary", help="Put/Call OI ratio, Max Pain, Expected Move & IV term structure")
+    p_sum = sub.add_parser("summary", help="Put/Call OI ratio, GEX, 25D Skew, Max Pain, Expected Move & IV term structure")
     p_sum.add_argument("--symbol", required=True)
     p_sum.add_argument("--expirations", type=int, default=4, help="Number of upcoming expirations to analyze")
     p_sum.add_argument("--rate", type=float, default=0.04)
+    p_sum.add_argument("--with-alpaca-quote", action="store_true", help="Cross-check live quote via OpenAlice UTA Alpaca")
 
     p_bars = sub.add_parser("bars", help="Fetch OHLCV bars")
     p_bars.add_argument("--symbol", required=True)
@@ -508,7 +605,7 @@ def run_cli(argv: list[str]) -> None:
         )
         print(json.dumps({"ok": True, "data": data}, ensure_ascii=False))
     elif args.cmd == "summary":
-        data = handle_option_summary(args.symbol, args.expirations, args.rate)
+        data = handle_option_summary(args.symbol, args.expirations, args.rate, args.with_alpaca_quote)
         print(json.dumps({"ok": True, "data": data}, ensure_ascii=False))
     elif args.cmd == "bars":
         now = int(time.time())
