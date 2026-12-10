@@ -31,6 +31,7 @@ check_cmd "crypto_pos: dashboard BTC"    uv run --script "$DATAFEEDS_DIR/crypto_
 check_cmd "crypto_pos: deribit-gex BTC"  uv run --script "$DATAFEEDS_DIR/crypto_positioning.py" deribit-gex --symbol BTC --expirations 2
 check_cmd "prediction_markets: trending" uv run --script "$DATAFEEDS_DIR/prediction_markets.py" trending --limit 2
 check_cmd "sec_edgar: filings NVDA"      uv run --script "$DATAFEEDS_DIR/sec_edgar.py" filings --symbol NVDA --forms 10-K,10-Q,8-K --limit 2
+check_cmd "cftc_cot: institutional board" uv run --script "$DATAFEEDS_DIR/cftc_cot.py" board
 
 if command -v opencli >/dev/null 2>&1; then
   echo ""

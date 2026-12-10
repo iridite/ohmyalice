@@ -9,6 +9,7 @@ description: >
   Chinese & global wire incremental JSONL archive & catalyst radar (catalyst_radar.py),
   China A-share bars/CLS/macro/fund-flow (cn_market.py),
   SEC EDGAR 10-K/10-Q/8-K/13F filings & US-GAAP XBRL facts (sec_edgar.py),
+  CFTC COT official institutional positioning & 52w crowding extremes (cftc_cot.py),
   plus keyless public opencli financial adapters.
 ---
 
@@ -92,7 +93,15 @@ opencli defillama protocols --limit 20 -f json
 opencli coingecko global -f json
 ```
 
-## 8. One-Shot Event Playbooks (`playbooks/`)
+## 8. CFTC COT Institutional Positioning (`datafeeds/cftc_cot.py`)
+
+```bash
+uv run --script datafeeds/cftc_cot.py board                     # 8 core assets (CME BTC, SPX, NDX, JPY, UST10Y, DXY, GOLD, WTI) + 52w extremes
+uv run --script datafeeds/cftc_cot.py asset --symbol BTC        # 8-week detailed Asset Manager vs Leveraged Funds history
+uv run --script datafeeds/cftc_cot.py asset --symbol JPY        # Yen carry crowding deep-dive
+```
+
+## 9. One-Shot Event Playbooks (`playbooks/`)
 
 ```bash
 # Macro event brief (Pre-FOMC / Post-CPI / NFP) -> Markdown or JSON

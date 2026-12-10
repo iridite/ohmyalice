@@ -143,7 +143,24 @@ def render_markdown(payload: dict[str, Any]) -> str:
             f"`{_fmt_num(near.get('atmIvPct'), suffix='%')}` / `{_fmt_num(near.get('rr25SkewPct'), suffix='%')}` | `±{_fmt_num(near.get('expectedMovePct'), suffix='%')}` |"
         )
 
-    lines.extend(["", "## 4. Prediction Market Implied Probabilities (Polymarket + Kalshi)", ""])
+    lines.extend(["", "## 4. CFTC Institutional Positioning & 52w Extremes (COT)", ""])
+    cot = payload.get("cftcCot") or {}
+    cot_ext = cot.get("extremes") or []
+    if cot_ext:
+        lines.append(f"> Latest CFTC Tuesday report: `{cot.get('latestReportDate', 'N/A')}`")
+        lines.append("")
+        lines.append("| Asset | Cohort | Net % OI | 52w Pct | 52w Z | 4w Delta | Signal / Read |")
+        lines.append("|---|---|---|---|---|---|---|")
+        for ex in cot_ext:
+            lines.append(
+                f"| **{ex.get('symbol')}** ({ex.get('name')}) | {ex.get('cohort')} | `{ex.get('netPctOi')}%` | "
+                f"`{ex.get('percentile52w')}%` | `{ex.get('zScore52w')}` | `{ex.get('chg4wPctOi')}%` | "
+                f"`{ex.get('signal')}` ({ex.get('interpretation')}) |"
+            )
+    else:
+        lines.append("- *(No 52w institutional extremes flagged in latest CFTC COT report)*")
+
+    lines.extend(["", "## 5. Prediction Market Implied Probabilities (Polymarket + Kalshi)", ""])
     pm = payload.get("predictionMarkets") or {}
     pm_rows = []
     for venue_key in ("polymarket", "kalshi"):
@@ -155,7 +172,7 @@ def render_markdown(payload: dict[str, Any]) -> str:
                 )
     lines.extend(pm_rows if pm_rows else ["- *(No active prediction markets matched)*"])
 
-    lines.extend(["", "## 5. Latest Chinese & Global Financial Wire Headlines (12h)", ""])
+    lines.extend(["", "## 6. Latest Chinese & Global Financial Wire Headlines (12h)", ""])
     wire_items = ((payload.get("wireHeadlines") or {}).get("results") or [])[:8]
     if wire_items:
         for it in wire_items:
@@ -186,6 +203,7 @@ def main() -> None:
         "crypto": ["uv", "run", "--script", str(DATAFEEDS_DIR / "crypto_positioning.py"), "dashboard", "--symbol", args.crypto],
         "pm": ["uv", "run", "--script", str(DATAFEEDS_DIR / "prediction_markets.py"), "search", "--query", args.query, "--limit", "5"],
         "wire_collect": ["python3", str(DATAFEEDS_DIR / "catalyst_radar.py"), "collect"],
+        "cot": ["uv", "run", "--script", str(DATAFEEDS_DIR / "cftc_cot.py"), "board"],
     }
     yf_jobs: list[tuple[str, list[str]]] = [
         ("regime", ["uv", "run", "--script", str(DATAFEEDS_DIR / "cross_asset_regime.py"), "snapshot"]),
@@ -253,6 +271,7 @@ def main() -> None:
         "crossAssetRegime": results.get("regime"),
         "crypto": results.get("crypto"),
         "equityOptions": eq_opts,
+        "cftcCot": results.get("cot"),
         "predictionMarkets": results.get("pm"),
         "wireHeadlines": wire_grep,
         "errors": errors or None,

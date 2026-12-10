@@ -20,7 +20,7 @@
   <img src="https://img.shields.io/badge/API%20Keys-Zero%20Required-10B981?style=flat-square" alt="Zero API Keys" />
   <img src="https://img.shields.io/badge/runtime-uv%20PEP%20723%20%7C%20opencli-F59E0B?style=flat-square" alt="uv PEP 723" />
   <img src="https://img.shields.io/badge/OpenAlice-v0.95%2B%20%26%20Stdio%20v1-6366F1?style=flat-square" alt="OpenAlice Compatible" />
-  <img src="https://img.shields.io/badge/smoke%20tests-19%2F19%20passing-10B981?style=flat-square" alt="19/19 Passing" />
+  <img src="https://img.shields.io/badge/smoke%20tests-20%2F20%20passing-10B981?style=flat-square" alt="20/20 Passing" />
 </p>
 
 <p align="center">
@@ -142,6 +142,7 @@ OhMyAlice is structured as clean, composable subdirectories (**not** git submodu
 - **[`prediction_markets.py`](./free-addons/datafeeds/prediction_markets.py)** — Polymarket Gamma + Kalshi v2 implied probabilities (`trending`, `macro`, `search`) + stateful liquid odds-jump `delta` tracker.
 - **[`cn_market.py`](./free-addons/datafeeds/cn_market.py)** — CLS 7×24 Chinese financial telegraphs, China macro (CPI / PMI / LPR / M2), A-share individual capital flow & forward-adjusted K-lines via AKShare 1.20+. *(Stdio JSON v1 + CLI)*
 - **[`sec_edgar.py`](./free-addons/datafeeds/sec_edgar.py)** — Official SEC EDGAR `10-K / 10-Q / 8-K / 13F-HR` filings, CIK search, US-GAAP XBRL facts, and clean plain-text filing reader.
+- **[`cftc_cot.py`](./free-addons/datafeeds/cftc_cot.py)** — Official CFTC Socrata API institutional positioning (Asset Managers vs Leveraged Funds / Managed Money) across CME BTC, SPX, NDX, JPY, UST10Y, DXY, Gold & WTI with 52-week percentiles, Z-Scores & crowding extremes.
 - **[`configs/`](./free-addons/configs/)** — 100% sanitized templates (`market-data.example.json`, `provider-keys.example.json`, `news.recommended.json`, `trading.keyless.example.json`).
 - **[`skills/free-addons/SKILL.md`](./free-addons/skills/free-addons/SKILL.md)** — Drop-in Agent Skill covering every script and keyless `opencli` finance adapter.
 
@@ -273,12 +274,12 @@ Every module in OhMyAlice is actively dogfooded on a live OpenAlice trading desk
 
 ## 🗺️ Roadmap
 
-- [x] **`free-addons/`** — 5 keyless multi-asset `uv` datafeeds, `opencli` public finance setup, sanitized configs, dual-runtime `SKILL.md`
+- [x] **`free-addons/`** — 6 keyless multi-asset `uv` datafeeds (incl. official CFTC COT institutional positioning), `opencli` public finance setup, sanitized configs, dual-runtime `SKILL.md`
 - [x] **`market-radar/`** — Cross-asset Fed net liquidity regime, Deribit/US GEX & 25D Skew, 3-venue orderbook depth, CN/global wire archive, stateful 2h radar
 - [x] **`desk-monitors/`** — Plug-and-play read-only event playbooks (Pre-FOMC / Post-CPI / Earnings Catalyst brief generators + Issue templates)
-- [ ] **GitHub Actions CI & Daily Feed Health Monitor** — Automated syntax, `shellcheck`, secret audit, and scheduled public-API schema checks
-- [ ] **`alt-data-exports/`** — Clean historical alt-data exporters (Funding, Net Liquidity, Fear & Greed → CSV/Parquet) strictly to **feed** native `Auto-Quant-V2`
-- [ ] **Native `alice datafeed` auto-registration** — One-click registration when OpenAlice ships its next `dev`/beta binary with PR #1878/#1882
+- [ ] **`alt-data-exports/`** — Export historical Funding, Net Liquidity, VIX term structure, Fear & Greed & CFTC COT to CSV/Parquet to feed native `Auto-Quant-V2`
+- [ ] **`realtime-sentinel`** — Lightweight public WebSocket anomaly watcher (1m/5m volume spikes, perp-spot basis dislocations)
+- [ ] **Native `alice datafeed` integration** — One-click registration when OpenAlice ships its next `dev`/beta binary with PR #1878/#1882
 
 ---
 

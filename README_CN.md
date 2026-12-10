@@ -20,7 +20,7 @@
   <img src="https://img.shields.io/badge/API%20Keys-%E5%AE%8C%E5%85%A8%E5%85%8D%E5%AF%86%E9%92%A5-10B981?style=flat-square" alt="完全免密钥" />
   <img src="https://img.shields.io/badge/runtime-uv%20PEP%20723%20%7C%20opencli-F59E0B?style=flat-square" alt="uv PEP 723" />
   <img src="https://img.shields.io/badge/OpenAlice-v0.95%2B%20%26%20Stdio%20v1-6366F1?style=flat-square" alt="OpenAlice Compatible" />
-  <img src="https://img.shields.io/badge/%E7%AB%AF%E5%88%B0%E7%AB%AF%E5%AE%9E%E6%B5%8B-19%2F19%20%E9%80%9A%E8%BF%87-10B981?style=flat-square" alt="19/19 通过" />
+  <img src="https://img.shields.io/badge/%E7%AB%AF%E5%88%B0%E7%AB%AF%E5%AE%9E%E6%B5%8B-20%2F20%20%E9%80%9A%E8%BF%87-10B981?style=flat-square" alt="20/20 通过" />
 </p>
 
 <p align="center">
@@ -142,6 +142,7 @@ OhMyAlice 采用清爽的**同仓子目录模块化设计**（非 git submodule�
 - **[`prediction_markets.py`](./free-addons/datafeeds/prediction_markets.py)** — Polymarket + Kalshi 隐含概率（`trending` / `macro` / `search`）与带流动性过滤的 `delta` 赔率跳变追踪。
 - **[`cn_market.py`](./free-addons/datafeeds/cn_market.py)** — 财联社 7×24 电报、中国宏观（CPI / PMI / LPR / M2）、A 股主力资金流与前复权 K 线（适配 AKShare 1.20+）。*（支持 Stdio JSON v1 与 CLI）*
 - **[`sec_edgar.py`](./free-addons/datafeeds/sec_edgar.py)** — SEC EDGAR 官方 `10-K / 10-Q / 8-K / 13F-HR` 公告、CIK 检索、US-GAAP XBRL 财报与公告纯文本抽取。
+- **[`cftc_cot.py`](./free-addons/datafeeds/cftc_cot.py)** — CFTC 官方 Socrata API 机构持仓周报（CME 比特币、标普、纳指、日元、10Y 美债、美元、黄金、原油），输出 52 周净头寸分位、Z-Score、1w/4w 调仓与极端拥挤预警。
 - **[`configs/`](./free-addons/configs/)** — 100% 脱敏配置模板（零密钥）。
 - **[`skills/free-addons/SKILL.md`](./free-addons/skills/free-addons/SKILL.md)** — 即插即用的 OpenAlice Agent Skill。
 
@@ -202,12 +203,12 @@ OhMyAlice 采用清爽的**同仓子目录模块化设计**（非 git submodule�
 
 ## 🗺️ 演进路线
 
-- [x] **`free-addons/`** — 5 个免 Key 多资产 `uv` 数据源、`opencli` 公开财经适配、脱敏模板与双目录 `SKILL.md`
+- [x] **`free-addons/`** — 6 个免 Key 多资产 `uv` 数据源（含官方 CFTC COT 机构持仓）、`opencli` 公开财经适配、脱敏模板与双目录 `SKILL.md`
 - [x] **`market-radar/`** — 跨资产美联储净流动性 Regime、Deribit/美股 GEX & 25D Skew、3 所盘口深度、中文/全球快讯归档、2h 状态机雷达
 - [x] **`desk-monitors/`** — 只读事件驱动剧本模板（FOMC 前瞻 / CPI 盘后复盘 / 美股财报异动快报 + Issue 模板）
-- [ ] **GitHub Actions CI & 每日数据源健康巡检** — 自动跑语法、`shellcheck`、脱敏审计与公开接口上游变动预警
-- [ ] **`alt-data-exports/`** — 免 Key 历史另类因子数据导出（Funding / 净流动性 / F&G → CSV/Parquet），纯给原生 `Auto-Quant-V2` 喂弹药
-- [ ] **原生 `alice datafeed` 自动注册** — 随 OpenAlice 下一版 `dev`/beta 预编译包无缝接入官方 Datafeed Center
+- [ ] **`alt-data-exports/`** — 免 Key 历史另类因子导出（Funding / 净流动性 / VIX 期限结构 / F&G / COT → CSV/Parquet），纯给原生 `Auto-Quant-V2` 喂弹药
+- [ ] **`realtime-sentinel`** — 轻量公开 WebSocket 秒级盘中哨兵（1m/5m 爆量插针、永续-现货基差瞬间撕裂）
+- [ ] **原生 `alice datafeed` 接入** — 随 OpenAlice 下一版 `dev`/beta 预编译包一键挂进官方 Datafeed Center
 
 ---
 
