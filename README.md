@@ -14,6 +14,7 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/iridite/ohmyalice/releases/tag/v0.1.0"><img src="https://img.shields.io/badge/release-v0.1.0-10B981?style=flat-square" alt="Release v0.1.0" /></a>
   <a href="https://github.com/iridite/ohmyalice/stargazers"><img src="https://img.shields.io/github/stars/iridite/ohmyalice?style=flat-square&logo=github&color=10B981" alt="GitHub Stars" /></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-06B6D4?style=flat-square" alt="MIT License" /></a>
   <img src="https://img.shields.io/badge/API%20Keys-Zero%20Required-10B981?style=flat-square" alt="Zero API Keys" />
@@ -54,6 +55,8 @@ Out of the box, an AI trading desk sees price candles and basic headlines. Real 
 | **Multi-Runtime Skills** | Manual prompting | Drop-in **`SKILL.md`** auto-mirrored into **both `.agents/skills/` and `.claude/skills/`** so Antigravity, Codex, and Claude Code know every command immediately |
 
 ---
+
+> **Strictly read-only perception layer** — OhMyAlice extends what OpenAlice sees; trading execution, portfolio risk, and backtesting stay with native OpenAlice (`UTA` & `Auto-Quant-V2`). See [`AGENTS.md`](./AGENTS.md) for contributor conventions.
 
 ## 🧭 Architecture
 
@@ -272,8 +275,9 @@ Every module in OhMyAlice is actively dogfooded on a live OpenAlice trading desk
 
 - [x] **`free-addons/`** — 5 keyless multi-asset `uv` datafeeds, `opencli` public finance setup, sanitized configs, dual-runtime `SKILL.md`
 - [x] **`market-radar/`** — Cross-asset Fed net liquidity regime, Deribit/US GEX & 25D Skew, 3-venue orderbook depth, CN/global wire archive, stateful 2h radar
-- [x] **`desk-monitors/`** — Plug-and-play event playbooks (Pre-FOMC / Post-CPI / Earnings Catalyst brief generators + Issue templates)
-- [ ] **`backtest-packs/`** — AutoQuant-compatible factor templates (Funding Z-Score + F&G extremes + VIX backwardation regime filters)
+- [x] **`desk-monitors/`** — Plug-and-play read-only event playbooks (Pre-FOMC / Post-CPI / Earnings Catalyst brief generators + Issue templates)
+- [ ] **GitHub Actions CI & Daily Feed Health Monitor** — Automated syntax, `shellcheck`, secret audit, and scheduled public-API schema checks
+- [ ] **`alt-data-exports/`** — Clean historical alt-data exporters (Funding, Net Liquidity, Fear & Greed → CSV/Parquet) strictly to **feed** native `Auto-Quant-V2`
 - [ ] **Native `alice datafeed` auto-registration** — One-click registration when OpenAlice ships its next `dev`/beta binary with PR #1878/#1882
 
 ---

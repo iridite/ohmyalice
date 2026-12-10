@@ -14,6 +14,7 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/iridite/ohmyalice/releases/tag/v0.1.0"><img src="https://img.shields.io/badge/release-v0.1.0-10B981?style=flat-square" alt="Release v0.1.0" /></a>
   <a href="https://github.com/iridite/ohmyalice/stargazers"><img src="https://img.shields.io/github/stars/iridite/ohmyalice?style=flat-square&logo=github&color=10B981" alt="GitHub Stars" /></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-06B6D4?style=flat-square" alt="MIT License" /></a>
   <img src="https://img.shields.io/badge/API%20Keys-%E5%AE%8C%E5%85%A8%E5%85%8D%E5%AF%86%E9%92%A5-10B981?style=flat-square" alt="完全免密钥" />
@@ -54,6 +55,8 @@
 | **多 Agent 零摩擦接入** | 手动写 Prompt | 自动将 **`SKILL.md`** 双镜像安装到 **`.agents/skills/` 和 `.claude/skills/`**，Antigravity / Codex / Claude Code 打开即会调用 |
 
 ---
+
+> **纯只读感知扩展层**：OhMyAlice 只增强 OpenAlice 的市场感知与开箱体验；下单执行、组合风控和回测均交由原生 OpenAlice（`UTA` 与 `Auto-Quant-V2`）负责。开发约定见 [`AGENTS.md`](./AGENTS.md)。
 
 ## 🧭 整体架构
 
@@ -201,8 +204,9 @@ OhMyAlice 采用清爽的**同仓子目录模块化设计**（非 git submodule�
 
 - [x] **`free-addons/`** — 5 个免 Key 多资产 `uv` 数据源、`opencli` 公开财经适配、脱敏模板与双目录 `SKILL.md`
 - [x] **`market-radar/`** — 跨资产美联储净流动性 Regime、Deribit/美股 GEX & 25D Skew、3 所盘口深度、中文/全球快讯归档、2h 状态机雷达
-- [x] **`desk-monitors/`** — 事件驱动剧本模板（FOMC 前瞻 / CPI 盘后复盘 / 美股财报异动快报 + Issue 模板）
-- [ ] **`backtest-packs/`** — 对接 AutoQuant 的因子研究模板（费率极端分位 + 恐慌指数 + VIX 倒挂择时验证）
+- [x] **`desk-monitors/`** — 只读事件驱动剧本模板（FOMC 前瞻 / CPI 盘后复盘 / 美股财报异动快报 + Issue 模板）
+- [ ] **GitHub Actions CI & 每日数据源健康巡检** — 自动跑语法、`shellcheck`、脱敏审计与公开接口上游变动预警
+- [ ] **`alt-data-exports/`** — 免 Key 历史另类因子数据导出（Funding / 净流动性 / F&G → CSV/Parquet），纯给原生 `Auto-Quant-V2` 喂弹药
 - [ ] **原生 `alice datafeed` 自动注册** — 随 OpenAlice 下一版 `dev`/beta 预编译包无缝接入官方 Datafeed Center
 
 ---
