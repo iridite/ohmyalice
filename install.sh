@@ -11,7 +11,7 @@ VERIFY=false
 
 usage() {
   cat <<EOF
-OhMyAlice unified installer — installs free-addons + market-radar into an OpenAlice Workspace.
+OhMyAlice unified installer — installs free-addons + market-radar + desk-monitors into an OpenAlice Workspace.
 
 Usage: $0 --workspace <path> [options]
 
@@ -21,7 +21,7 @@ Options:
   --enable-vendors    Enable eastmoney & twse vendors via alice CLI
   --apply-news-feeds  Safely enable verified extra RSS feeds (ft, economist-finance, scmp-economy)
   --enable-schedule   Install 2h read-only market-radar-2h-watch.md Issue
-  --verify            Run full smoke test suites after installation
+  --verify            Run full smoke test suites (19 checks) after installation
   -h, --help          Show this help
 EOF
 }
@@ -53,16 +53,21 @@ FREE_ARGS=(--workspace "$WORKSPACE")
 RADAR_ARGS=(--workspace "$WORKSPACE")
 [[ "$ENABLE_SCHEDULE" == "true" ]] && RADAR_ARGS+=(--enable-schedule)
 
-echo "=== [1/2] Installing OhMyAlice free-addons ==="
+echo "=== [1/3] Installing OhMyAlice free-addons ==="
 "$SCRIPT_DIR/free-addons/install.sh" "${FREE_ARGS[@]}"
 
 echo ""
-echo "=== [2/2] Installing OhMyAlice market-radar ==="
+echo "=== [2/3] Installing OhMyAlice market-radar ==="
 "$SCRIPT_DIR/market-radar/install.sh" "${RADAR_ARGS[@]}"
+
+echo ""
+echo "=== [3/3] Installing OhMyAlice desk-monitors ==="
+"$SCRIPT_DIR/desk-monitors/install.sh" --workspace "$WORKSPACE"
 
 if [[ "$VERIFY" == "true" ]]; then
   echo ""
-  echo "=== Running Verification Suites ==="
+  echo "=== Running Verification Suites (19 checks) ==="
   "$SCRIPT_DIR/free-addons/scripts/verify-all.sh" "$WORKSPACE/datafeeds"
   "$SCRIPT_DIR/market-radar/scripts/verify-radar.sh" "$WORKSPACE"
+  "$SCRIPT_DIR/desk-monitors/scripts/verify-monitors.sh" "$WORKSPACE"
 fi

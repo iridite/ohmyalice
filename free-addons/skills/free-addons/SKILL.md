@@ -92,6 +92,16 @@ opencli defillama protocols --limit 20 -f json
 opencli coingecko global -f json
 ```
 
+## 8. One-Shot Event Playbooks (`playbooks/`)
+
+```bash
+# Macro event brief (Pre-FOMC / Post-CPI / NFP) -> Markdown or JSON
+python3 playbooks/macro_event_brief.py --event "Pre-CPI" --crypto BTC --equities IBIT,QQQ,NVDA --format md --output research/briefs/macro-latest.md
+
+# US equity pre/post-earnings catalyst brief (Options GEX + SEC XBRL/filings + wire)
+python3 playbooks/earnings_catalyst_brief.py --symbol NVDA --expirations 3 --format md --output research/briefs/earnings-nvda.md
+```
+
 ## Operating Notes
 
 - Preserve `asOf` and source attribution in all outputs.

@@ -26,6 +26,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
 import json
 import math
 import os
@@ -40,7 +41,8 @@ import pandas as pd
 import yfinance as yf
 
 
-TIMEOUT = httpx.Timeout(15.0, connect=6.0)
+TIMEOUT = httpx.Timeout(8.0, connect=4.0)
+NO_KEEPALIVE = httpx.Limits(max_keepalive_connections=0, max_connections=8)
 HEADERS = {"User-Agent": "OpenAliceResearchDesk/1.0"}
 
 
@@ -72,12 +74,17 @@ def _discover_fred_key() -> str | None:
     return None
 
 
-def _fetch_fred_series(series_id: str, limit: int = 30, api_key: str | None = None) -> list[dict[str, Any]]:
-    """Fetch latest N valid observations (oldest-first) via FRED API or TraderHub fallback."""
+def _fetch_fred_series(
+    series_id: str,
+    limit: int = 30,
+    api_key: str | None = None,
+    client: httpx.Client | None = None,
+) -> list[dict[str, Any]]:
+    """Fetch latest N valid observations (oldest-first) via FRED API (no SOCKS keep-alive hang) or TraderHub fallback."""
     if api_key:
         try:
-            with httpx.Client(timeout=TIMEOUT, headers=HEADERS) as client:
-                r = client.get(
+            with httpx.Client(timeout=TIMEOUT, headers=HEADERS, limits=NO_KEEPALIVE) as c:
+                r = c.get(
                     "https://api.stlouisfed.org/fred/series/observations",
                     params={
                         "series_id": series_id,
@@ -95,32 +102,35 @@ def _fetch_fred_series(series_id: str, limit: int = 30, api_key: str | None = No
                     if v is not None:
                         rows.append({"date": str(o["date"]), "value": v})
                 rows.reverse()
-                return rows[-limit:]
+                if rows:
+                    return rows[-limit:]
         except Exception:
             pass
 
-    # Fallback: keyless TraderHub CLI (available inside OpenAlice workspaces)
-    try:
-        proc = subprocess.run(
-            ["traderhub", "economy", "fred-series", "--symbol", series_id, "--limit", str(limit)],
-            capture_output=True,
-            text=True,
-            timeout=20,
-        )
-        if proc.returncode == 0:
-            txt = proc.stdout
-            s = txt.find("[")
-            if s != -1:
-                arr = json.loads(txt[s:])
-                rows = []
-                for item in arr:
-                    v = _clean_float(item.get(series_id))
-                    if v is not None and item.get("date"):
-                        rows.append({"date": str(item["date"]), "value": v})
-                rows.sort(key=lambda x: x["date"])
-                return rows[-limit:]
-    except Exception:
-        pass
+    # Fallback: keyless TraderHub CLI (direct or via openalice exec)
+    for prefix in (["traderhub"], ["openalice", "exec", "traderhub"]):
+        try:
+            proc = subprocess.run(
+                prefix + ["economy", "fred-series", "--symbol", series_id, "--limit", str(limit)],
+                capture_output=True,
+                text=True,
+                timeout=15,
+            )
+            if proc.returncode == 0:
+                txt = proc.stdout
+                s = txt.find("[")
+                if s != -1:
+                    arr = json.loads(txt[s:])
+                    rows = []
+                    for item in arr:
+                        v = _clean_float(item.get(series_id))
+                        if v is not None and item.get("date"):
+                            rows.append({"date": str(item["date"]), "value": v})
+                    rows.sort(key=lambda x: x["date"])
+                    if rows:
+                        return rows[-limit:]
+        except Exception:
+            continue
     return []
 
 
@@ -130,11 +140,17 @@ def _series_delta(rows: list[dict[str, Any]], lookback: int) -> float | None:
     return round(rows[-1]["value"] - rows[-1 - lookback]["value"], 4)
 
 
-def compute_fed_liquidity(weeks: int = 16) -> dict[str, Any]:
+def compute_fed_liquidity(weeks: int = 16, client: httpx.Client | None = None) -> dict[str, Any]:
     api_key = _discover_fred_key()
-    walcl = _fetch_fred_series("WALCL", limit=weeks + 2, api_key=api_key)
-    tga = _fetch_fred_series("WTREGEN", limit=weeks + 2, api_key=api_key)
-    rrp = _fetch_fred_series("RRPONTSYD", limit=weeks * 6, api_key=api_key)
+    own = client is None
+    c = client or httpx.Client(timeout=TIMEOUT, headers=HEADERS)
+    try:
+        walcl = _fetch_fred_series("WALCL", weeks + 2, api_key, c)
+        tga = _fetch_fred_series("WTREGEN", weeks + 2, api_key, c)
+        rrp = _fetch_fred_series("RRPONTSYD", weeks * 6, api_key, c)
+    finally:
+        if own:
+            c.close()
 
     tga_map = {r["date"]: r["value"] for r in tga}
     rrp_dates = [r["date"] for r in rrp]
@@ -182,7 +198,7 @@ def compute_fed_liquidity(weeks: int = 16) -> dict[str, Any]:
     }
 
 
-def _fetch_fred_stress(api_key: str | None) -> dict[str, Any]:
+def _fetch_fred_stress(api_key: str | None, client: httpx.Client | None = None) -> dict[str, Any]:
     out: dict[str, Any] = {}
     specs = {
         "hyOasPct": ("BAMLH0A0HYM2", 25, 20),
@@ -190,18 +206,24 @@ def _fetch_fred_stress(api_key: str | None) -> dict[str, Any]:
         "financialStressIdx": ("STLFSI4", 12, 4),
         "yieldCurve10y2yPct": ("T10Y2Y", 25, 20),
     }
-    for key, (sid, lim, lb) in specs.items():
-        rows = _fetch_fred_series(sid, limit=lim, api_key=api_key)
-        if rows:
-            out[key] = {
-                "seriesId": sid,
-                "date": rows[-1]["date"],
-                "value": round(rows[-1]["value"], 4),
-                "changeLookback": _series_delta(rows, min(lb, len(rows) - 1)) if len(rows) > 1 else None,
-                "lookbackObs": min(lb, len(rows) - 1),
-            }
-        else:
-            out[key] = None
+    own = client is None
+    c = client or httpx.Client(timeout=TIMEOUT, headers=HEADERS)
+    try:
+        for key, (sid, lim, lb) in specs.items():
+            rows = _fetch_fred_series(sid, lim, api_key, c)
+            if rows:
+                out[key] = {
+                    "seriesId": sid,
+                    "date": rows[-1]["date"],
+                    "value": round(rows[-1]["value"], 4),
+                    "changeLookback": _series_delta(rows, min(lb, len(rows) - 1)) if len(rows) > 1 else None,
+                    "lookbackObs": min(lb, len(rows) - 1),
+                }
+            else:
+                out[key] = None
+    finally:
+        if own:
+            c.close()
     return out
 
 
@@ -222,7 +244,7 @@ def _fetch_market_cross_section() -> tuple[dict[str, Any], dict[str, pd.Series]]
         "ibit": "IBIT",
     }
     sym_list = list(tickers.values())
-    raw = yf.download(sym_list, period="120d", interval="1d", progress=False, auto_adjust=True, threads=True)
+    raw = yf.download(sym_list, period="120d", interval="1d", progress=False, auto_adjust=True, threads=True, timeout=10)
     close_df = raw["Close"] if isinstance(raw.columns, pd.MultiIndex) else raw
 
     stats: dict[str, Any] = {}
@@ -411,8 +433,9 @@ def _classify_regime(
 
 def cmd_snapshot() -> dict[str, Any]:
     api_key = _discover_fred_key()
-    liquidity = compute_fed_liquidity(weeks=16)
-    stress = _fetch_fred_stress(api_key)
+    with httpx.Client(timeout=TIMEOUT, headers=HEADERS) as client:
+        liquidity = compute_fed_liquidity(weeks=16, client=client)
+        stress = _fetch_fred_stress(api_key, client=client)
     market, series_map = _fetch_market_cross_section()
 
     corrs = {

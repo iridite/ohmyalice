@@ -19,7 +19,7 @@
   <img src="https://img.shields.io/badge/API%20Keys-Zero%20Required-10B981?style=flat-square" alt="Zero API Keys" />
   <img src="https://img.shields.io/badge/runtime-uv%20PEP%20723%20%7C%20opencli-F59E0B?style=flat-square" alt="uv PEP 723" />
   <img src="https://img.shields.io/badge/OpenAlice-v0.95%2B%20%26%20Stdio%20v1-6366F1?style=flat-square" alt="OpenAlice Compatible" />
-  <img src="https://img.shields.io/badge/smoke%20tests-17%2F17%20passing-10B981?style=flat-square" alt="17/17 Passing" />
+  <img src="https://img.shields.io/badge/smoke%20tests-19%2F19%20passing-10B981?style=flat-square" alt="19/19 Passing" />
 </p>
 
 <p align="center">
@@ -122,7 +122,7 @@ cd ohmyalice
 | `--enable-vendors` | Enables OpenAlice's built-in keyless `eastmoney` (CN A-shares) & `twse` (Taiwan equities) search vendors (automatically falls back to `openalice exec`). |
 | `--apply-news-feeds` | Safely enables verified HTTP 200 built-in RSS feeds (`ft`, `economist-finance`, `scmp-economy`) and disables broken `marketwatch-pulse` (HTTP 400) without touching custom user feeds. |
 | `--enable-schedule` | Installs the strictly read-only 2-hour radar schedule into `.alice/issues/market-radar-2h-watch.md`. |
-| `--verify` | Runs both `verify-all.sh` (13 checks) and `verify-radar.sh` (4 checks) end-to-end against live endpoints. |
+| `--verify` | Runs `verify-all.sh` (13 checks), `verify-radar.sh` (4 checks), and `verify-monitors.sh` (2 checks) — **19/19** end-to-end against live endpoints. |
 
 </details>
 
@@ -148,6 +148,12 @@ OhMyAlice is structured as clean, composable subdirectories (**not** git submodu
 - **[`catalyst_radar.py`](./market-radar/datafeeds/catalyst_radar.py)** — Zero-dependency stdlib incremental JSONL archiver (`eastmoney` + `sinafinance` + `cls` + `bloomberg`, 30-day rolling retention) with Unix-style `grep`, `window` (oldest-first for retrospectives), and `scan`.
 - **[`market_radar_watch.py`](./market-radar/monitors/market_radar_watch.py)** — 5-way concurrent stateful scanner with 12-hour per-signal cooldowns; exits silently with `"triggered": false` during normal chop.
 - **[`market-radar-2h-watch.example.md`](./market-radar/issues/market-radar-2h-watch.example.md)** — Ready-to-run OpenAlice scheduled Issue template (strictly read-only).
+
+### 3. [`desk-monitors/`](./desk-monitors/) — One-Shot Event Playbooks (FOMC / CPI / Earnings)
+
+- **[`macro_event_brief.py`](./desk-monitors/playbooks/macro_event_brief.py)** — Concurrently compiles cross-asset macro & Fed liquidity, BTC microstructure + Deribit GEX, US ETF/equity options GEX + Alpaca quotes, Polymarket/Kalshi odds, and 7×24 wire headlines into a single Inbox-ready Markdown or JSON brief.
+- **[`earnings_catalyst_brief.py`](./desk-monitors/playbooks/earnings_catalyst_brief.py)** — One-shot US equity earnings brief combining options implied move & GEX term structure, SEC EDGAR US-GAAP XBRL financials & recent 10-K/10-Q/8-K links, and recent wire mentions.
+- **[`issues/`](./desk-monitors/issues/)** — Ready-to-schedule one-shot OpenAlice Issue templates (`macro-event-brief.example.md`, `earnings-preview.example.md`).
 
 <details>
 <summary><strong>Command Cheat Sheet (click to expand)</strong></summary>
@@ -266,7 +272,7 @@ Every module in OhMyAlice is actively dogfooded on a live OpenAlice trading desk
 
 - [x] **`free-addons/`** — 5 keyless multi-asset `uv` datafeeds, `opencli` public finance setup, sanitized configs, dual-runtime `SKILL.md`
 - [x] **`market-radar/`** — Cross-asset Fed net liquidity regime, Deribit/US GEX & 25D Skew, 3-venue orderbook depth, CN/global wire archive, stateful 2h radar
-- [ ] **`desk-monitors/`** — Plug-and-play event playbooks (Pre-FOMC / Post-CPI / Earnings Catalyst brief generators)
+- [x] **`desk-monitors/`** — Plug-and-play event playbooks (Pre-FOMC / Post-CPI / Earnings Catalyst brief generators + Issue templates)
 - [ ] **`backtest-packs/`** — AutoQuant-compatible factor templates (Funding Z-Score + F&G extremes + VIX backwardation regime filters)
 - [ ] **Native `alice datafeed` auto-registration** — One-click registration when OpenAlice ships its next `dev`/beta binary with PR #1878/#1882
 

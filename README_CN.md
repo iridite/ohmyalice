@@ -19,7 +19,7 @@
   <img src="https://img.shields.io/badge/API%20Keys-%E5%AE%8C%E5%85%A8%E5%85%8D%E5%AF%86%E9%92%A5-10B981?style=flat-square" alt="完全免密钥" />
   <img src="https://img.shields.io/badge/runtime-uv%20PEP%20723%20%7C%20opencli-F59E0B?style=flat-square" alt="uv PEP 723" />
   <img src="https://img.shields.io/badge/OpenAlice-v0.95%2B%20%26%20Stdio%20v1-6366F1?style=flat-square" alt="OpenAlice Compatible" />
-  <img src="https://img.shields.io/badge/%E7%AB%AF%E5%88%B0%E7%AB%AF%E5%AE%9E%E6%B5%8B-17%2F17%20%E9%80%9A%E8%BF%87-10B981?style=flat-square" alt="17/17 通过" />
+  <img src="https://img.shields.io/badge/%E7%AB%AF%E5%88%B0%E7%AB%AF%E5%AE%9E%E6%B5%8B-19%2F19%20%E9%80%9A%E8%BF%87-10B981?style=flat-square" alt="19/19 通过" />
 </p>
 
 <p align="center">
@@ -122,7 +122,7 @@ cd ohmyalice
 | `--enable-vendors` | 开启 OpenAlice 内置免 Key 的 `eastmoney`（A股）与 `twse`（台股）行情源（自动兼容 `openalice exec`）。 |
 | `--apply-news-feeds` | 在不覆盖用户自定义源的前提下，安全启用实测 HTTP 200 的内置 RSS 源（`ft`、`economist-finance`、`scmp-economy`）并关闭失效的 `marketwatch-pulse`（HTTP 400）。 |
 | `--enable-schedule` | 安装严格只读的 2 小时市场雷达定时任务 `.alice/issues/market-radar-2h-watch.md`。 |
-| `--verify` | 安装完毕后立即实跑 `verify-all.sh`（13 项）+ `verify-radar.sh`（4 项）端到端冒烟验证。 |
+| `--verify` | 安装完毕后立即实跑 `verify-all.sh`（13 项）+ `verify-radar.sh`（4 项）+ `verify-monitors.sh`（2 项），共 **19 项**端到端冒烟验证。 |
 
 </details>
 
@@ -148,6 +148,12 @@ OhMyAlice 采用清爽的**同仓子目录模块化设计**（非 git submodule�
 - **[`catalyst_radar.py`](./market-radar/datafeeds/catalyst_radar.py)** — 零外部依赖的中文/全球快讯增量去重归档器（东财 + 新浪 + 财联社 + 彭博，30 天滚动留存），支持 `grep` / `window`（时间正序对齐复盘）/ `scan`。
 - **[`market_radar_watch.py`](./market-radar/monitors/market_radar_watch.py)** — 5 路并发、带 12h 冷却的状态机监控器，无异动静默退出。
 - **[`market-radar-2h-watch.example.md`](./market-radar/issues/market-radar-2h-watch.example.md)** — 开箱即用的 2h 只读 OpenAlice 定时 Issue 模板。
+
+### 3. [`desk-monitors/`](./desk-monitors/) — 一键事件驱动交易剧本（FOMC / CPI / 财报）
+
+- **[`macro_event_brief.py`](./desk-monitors/playbooks/macro_event_brief.py)** — 一次并发汇总跨资产流动性 Regime、BTC 4 所微结构与 Deribit GEX、美股/ETF 期权 GEX 与 Alpaca 实时报价、Polymarket/Kalshi 赔率及 7×24 快讯，直接生成可推 Inbox 的 Markdown 或 JSON 简报。
+- **[`earnings_catalyst_brief.py`](./desk-monitors/playbooks/earnings_catalyst_brief.py)** — 一键美股财报催化快报：期权隐含波动区间/GEX 期限结构 + SEC EDGAR US-GAAP 财报与最新 10-K/10-Q/8-K + 近期快讯。
+- **[`issues/`](./desk-monitors/issues/)** — 开箱即用的 OpenAlice 一次性事件定时 Issue 模板（`macro-event-brief.example.md`、`earnings-preview.example.md`）。
 
 ---
 
@@ -195,7 +201,7 @@ OhMyAlice 采用清爽的**同仓子目录模块化设计**（非 git submodule�
 
 - [x] **`free-addons/`** — 5 个免 Key 多资产 `uv` 数据源、`opencli` 公开财经适配、脱敏模板与双目录 `SKILL.md`
 - [x] **`market-radar/`** — 跨资产美联储净流动性 Regime、Deribit/美股 GEX & 25D Skew、3 所盘口深度、中文/全球快讯归档、2h 状态机雷达
-- [ ] **`desk-monitors/`** — 事件驱动剧本模板（FOMC 前瞻 / CPI 盘后复盘 / 美股财报异动快报）
+- [x] **`desk-monitors/`** — 事件驱动剧本模板（FOMC 前瞻 / CPI 盘后复盘 / 美股财报异动快报 + Issue 模板）
 - [ ] **`backtest-packs/`** — 对接 AutoQuant 的因子研究模板（费率极端分位 + 恐慌指数 + VIX 倒挂择时验证）
 - [ ] **原生 `alice datafeed` 自动注册** — 随 OpenAlice 下一版 `dev`/beta 预编译包无缝接入官方 Datafeed Center
 

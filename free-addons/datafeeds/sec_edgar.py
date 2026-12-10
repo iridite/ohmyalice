@@ -174,73 +174,81 @@ def cmd_facts(symbol: str | None, cik: str | None, periods: int = 4) -> dict[str
 
     metrics_out: dict[str, Any] = {}
     for label, candidates in DEFAULT_GAAP_CONCEPTS.items():
-        chosen_tag = None
+        # Merge across all candidate GAAP tags so companies that switched tags (e.g. NVDA Revenue)
+        # always surface their most recent annual & quarterly filings.
+        annual_map: dict[str, dict[str, Any]] = {}
+        quarterly_map: dict[str, dict[str, Any]] = {}
+        matched_tags: list[str] = []
         chosen_unit = None
-        entries: list[dict[str, Any]] = []
+
         for tag in candidates:
             node = us_gaap.get(tag) or dei.get(tag)
             if not node:
                 continue
             units = node.get("units") or {}
+            tag_unit = None
+            entries: list[dict[str, Any]] = []
             for u_name in ("USD", "USD/shares", "shares"):
                 if u_name in units and units[u_name]:
-                    chosen_tag = tag
-                    chosen_unit = u_name
+                    tag_unit = u_name
                     entries = units[u_name]
                     break
-            if entries:
-                break
-
-        if not entries:
-            continue
-
-        # Deduplicate by (form, end, start) keeping latest filed record
-        annual_map: dict[str, dict[str, Any]] = {}
-        quarterly_map: dict[str, dict[str, Any]] = {}
-        for e in entries:
-            fm = str(e.get("form") or "")
-            end = str(e.get("end") or "")
-            filed = str(e.get("filed") or "")
-            val = e.get("val")
-            if not end or val is None:
+            if not entries:
                 continue
-            rec = {
-                "end": end,
-                "start": e.get("start"),
-                "val": val,
-                "fy": e.get("fy"),
-                "fp": e.get("fp"),
-                "form": fm,
-                "filed": filed,
-            }
-            if fm in ("10-K", "20-F"):
-                # For flow metrics with a start date, prefer full-year (~330-380d) over single quarters
-                if e.get("start"):
-                    try:
-                        d_days = (datetime.fromisoformat(end) - datetime.fromisoformat(str(e["start"]))).days
-                        if d_days < 300:
-                            continue
-                    except ValueError:
-                        pass
-                prev = annual_map.get(end)
-                if not prev or filed >= prev["filed"]:
-                    annual_map[end] = rec
-            elif fm == "10-Q":
-                if e.get("start"):
-                    try:
-                        d_days = (datetime.fromisoformat(end) - datetime.fromisoformat(str(e["start"]))).days
-                        if d_days > 110:
-                            continue
-                    except ValueError:
-                        pass
-                prev = quarterly_map.get(end)
-                if not prev or filed >= prev["filed"]:
-                    quarterly_map[end] = rec
+            if chosen_unit is None:
+                chosen_unit = tag_unit
+            elif tag_unit != chosen_unit:
+                continue
+            matched_tags.append(tag)
+
+            for e in entries:
+                fm = str(e.get("form") or "")
+                end = str(e.get("end") or "")
+                filed = str(e.get("filed") or "")
+                val = e.get("val")
+                if not end or val is None:
+                    continue
+                rec = {
+                    "end": end,
+                    "start": e.get("start"),
+                    "val": val,
+                    "fy": e.get("fy"),
+                    "fp": e.get("fp"),
+                    "form": fm,
+                    "filed": filed,
+                    "tag": tag,
+                }
+                if fm in ("10-K", "20-F"):
+                    if e.get("start"):
+                        try:
+                            d_days = (datetime.fromisoformat(end) - datetime.fromisoformat(str(e["start"]))).days
+                            if d_days < 300:
+                                continue
+                        except ValueError:
+                            pass
+                    prev = annual_map.get(end)
+                    if not prev or filed >= prev["filed"]:
+                        annual_map[end] = rec
+                elif fm == "10-Q":
+                    if e.get("start"):
+                        try:
+                            d_days = (datetime.fromisoformat(end) - datetime.fromisoformat(str(e["start"]))).days
+                            if d_days > 110:
+                                continue
+                        except ValueError:
+                            pass
+                    prev = quarterly_map.get(end)
+                    if not prev or filed >= prev["filed"]:
+                        quarterly_map[end] = rec
+
+        if not annual_map and not quarterly_map:
+            continue
 
         annual = [annual_map[k] for k in sorted(annual_map.keys(), reverse=True)[:periods]]
         quarterly = [quarterly_map[k] for k in sorted(quarterly_map.keys(), reverse=True)[:periods]]
         metrics_out[label] = {
-            "tag": chosen_tag,
+            "tag": (annual[0]["tag"] if annual else quarterly[0]["tag"]),
+            "matchedTags": matched_tags,
             "unit": chosen_unit,
             "annual": annual,
             "quarterly": quarterly,
