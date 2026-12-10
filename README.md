@@ -13,15 +13,19 @@ Community addons, keyless multi-asset data sources, institutional market-percept
 
 ```bash
 git clone https://github.com/iridite/ohmyalice.git
+cd ohmyalice
 
-# 1. Install keyless multi-asset datafeeds + Agent Skill (+ optional opencli)
-cd ohmyalice/free-addons
-./install.sh --workspace /path/to/your/openalice-workspace --with-opencli --enable-vendors
-
-# 2. Install cross-asset macro regime, CN/global wire archive & 2h low-noise radar
-cd ../market-radar
-./install.sh --workspace /path/to/your/openalice-workspace --enable-schedule
+# One-shot install of both free-addons + market-radar (+ opencli, vendors, RSS & 2h watch + full verify)
+./install.sh \
+  --workspace /path/to/your/openalice-workspace \
+  --with-opencli \
+  --enable-vendors \
+  --apply-news-feeds \
+  --enable-schedule \
+  --verify
 ```
+
+Or install each module individually (`./free-addons/install.sh`, `./market-radar/install.sh`).
 
 ## License
 

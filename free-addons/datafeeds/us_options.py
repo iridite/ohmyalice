@@ -366,27 +366,35 @@ def handle_get_option_chain(
     }
 
 
+def _run_uta_json(args: list[str], timeout: int = 10) -> Any:
+    """Invoke alice-uta directly (inside Workspace) or via `openalice exec` (outside Workspace)."""
+    for prefix in (["alice-uta"], ["openalice", "exec", "alice-uta"]):
+        try:
+            p = subprocess.run(prefix + args, capture_output=True, text=True, timeout=timeout)
+            if p.returncode != 0:
+                continue
+            txt = p.stdout
+            starts = [i for i in (txt.find("{"), txt.find("[")) if i != -1]
+            if starts:
+                return json.loads(txt[min(starts):])
+        except Exception:
+            continue
+    return None
+
+
 def _fetch_alpaca_quote_if_available(symbol: str) -> dict[str, Any] | None:
     """Optionally read live/IEX underlying quote via OpenAlice UTA Alpaca account (strictly read-only)."""
     try:
-        p = subprocess.run(["alice-uta", "account", "list"], capture_output=True, text=True, timeout=8)
-        if p.returncode != 0:
+        accs = _run_uta_json(["account", "list"], timeout=8)
+        if not isinstance(accs, list):
             return None
-        s = p.stdout.find("[")
-        if s == -1:
-            return None
-        accs = json.loads(p.stdout[s:])
         alpaca = next((a for a in accs if str(a.get("id", "")).startswith("alpaca-")), None)
         if not alpaca:
             return None
         aid = f"{alpaca['id']}|{symbol.upper()}"
-        q = subprocess.run(["alice-uta", "contract", "quote", "--alice-id", aid], capture_output=True, text=True, timeout=10)
-        if q.returncode != 0:
+        qd = _run_uta_json(["contract", "quote", "--alice-id", aid], timeout=10)
+        if not isinstance(qd, dict):
             return None
-        qs = q.stdout.find("{")
-        if qs == -1:
-            return None
-        qd = json.loads(q.stdout[qs:])
         return {
             "source": alpaca["id"],
             "last": _clean_float(qd.get("last")),

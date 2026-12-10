@@ -43,6 +43,12 @@ if [[ -z "$WORKSPACE" || ! -d "$WORKSPACE" ]]; then
   exit 1
 fi
 
+for req in us_options.py crypto_positioning.py prediction_markets.py cn_market.py; do
+  if [[ ! -f "$WORKSPACE/datafeeds/$req" ]]; then
+    echo "Warning: $WORKSPACE/datafeeds/$req not found. Install ../free-addons first for full market-radar functionality." >&2
+  fi
+done
+
 echo "==> Installing market-radar datafeeds into $WORKSPACE/datafeeds/"
 mkdir -p "$WORKSPACE/datafeeds"
 cp "$SCRIPT_DIR"/datafeeds/*.py "$WORKSPACE/datafeeds/"

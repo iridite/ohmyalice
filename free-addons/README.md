@@ -118,7 +118,7 @@ opencli coingecko global -f json
 
 - `configs/market-data.example.json` → 参考复制到 `<OPENALICE_HOME>/data/config/market-data.json`（开启 TraderHub + `eastmoney`/`twse`）。
 - `configs/provider-keys.example.json` → 参考复制到 `~/.openalice/provider-keys.json`（可选填入自己申请的免费 FRED/FMP/EIA/BLS Key）。
-- `configs/news.recommended.json` → 参考合并到 `<OPENALICE_HOME>/data/config/news.json`（推荐 19 个默认启用源 + 9 个可选源）。
+- `configs/news.recommended.json` → 参考合并到 `<OPENALICE_HOME>/data/config/news.json`（推荐 18 个已验证 HTTP 200 的默认启用源 + 10 个可选源）。
 - `configs/trading.keyless.example.json` → 参考在 OpenAlice Web UI 的 Trading 页面开启 `okx` / `binance` / `bybit` 只读免 Key 加密行情源。
 
 ## 对接 OpenAlice `dev` 新版 Script Datafeed Runtime
