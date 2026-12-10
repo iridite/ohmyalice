@@ -1,0 +1,9 @@
+{
+  "mode": "pro",
+  "observeExternalOrdersEvery": "15m",
+  "keylessDataSources": [
+    "okx",
+    "binance",
+    "bybit"
+  ]
+}
